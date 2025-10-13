@@ -4,6 +4,7 @@ plugins {
     id("com.google.dagger.hilt.android")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
+    id("io.qameta.allure") version "2.11.2"
 }
 
 android {
@@ -125,6 +126,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.11.1")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     kspTest("com.google.dagger:hilt-compiler:2.50")
+    testImplementation("io.qameta.allure:allure-kotlin-junit4:2.4.0")
     
     // Android Testing
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
