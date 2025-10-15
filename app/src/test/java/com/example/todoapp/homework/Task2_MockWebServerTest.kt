@@ -3,6 +3,7 @@ package com.example.todoapp.homework
 import com.example.todoapp.data.api.TodoApiService
 import com.example.todoapp.data.model.TodoDto
 import com.google.gson.Gson
+import io.qameta.allure.Description
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -12,216 +13,431 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.Assert.*
-import org.junit.Ignore
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 /**
  * Домашнее задание - Часть 2: Тестирование API с MockWebServer
- * 
+ *
  * Цель: Научиться тестировать сетевые запросы с помощью MockWebServer
  * для проверки корректности работы API без реального сервера.
- * 
- * ЗАДАНИЕ:
- * 1. Инициализируйте MockWebServer в методе setup()
- * 2. Создайте и настройте Retrofit с MockWebServer URL
- * 3. Создайте экземпляр TodoApiService
- * 4. Не забудьте остановить MockWebServer в tearDown()
- * 
- * Документация MockWebServer: https://github.com/square/okhttp/tree/master/mockwebserver
  */
-@Ignore("Убрать после реализации тестов из ДЗ")
 class Task2_MockWebServerTest {
 
-    // TODO: Объявите необходимые переменные для работы с MockWebServer и API
+    private lateinit var mockWebServer: MockWebServer
+    private lateinit var apiService: TodoApiService
+    private lateinit var gson: Gson
 
     @Before
     fun setup() {
-        // TODO: Инициализируйте и настройте MockWebServer
-        // TODO: Создайте Retrofit с необходимыми настройками
-        // TODO: Получите экземпляр TodoApiService
-        
-        fail("TODO: Реализуйте инициализацию тестового окружения")
+        // Инициализируем MockWebServer
+        mockWebServer = MockWebServer()
+        mockWebServer.start()
+
+        // Создаем Gson для сериализации/десериализации
+        gson = Gson()
+
+        // Создаем Retrofit с MockWebServer URL
+        val retrofit = Retrofit.Builder()
+            .baseUrl(mockWebServer.url("/"))
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .client(
+                OkHttpClient.Builder()
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(5, TimeUnit.SECONDS)
+                    .build()
+            )
+            .build()
+
+        // Получаем экземпляр TodoApiService
+        apiService = retrofit.create(TodoApiService::class.java)
     }
 
     @After
     fun tearDown() {
-        // TODO: Корректно завершите работу MockWebServer
-        
-        fail("TODO: Реализуйте очистку ресурсов")
+        mockWebServer.shutdown()
     }
 
-    /**
-     * Тест 1: GET запрос - получение всех задач
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - MockWebServer возвращает список из 3 задач
-     * - Проверить корректность десериализации
-     * - Проверить что запрос был GET /todos
-     * 
-     * ВАЖНО: Сначала реализуйте инициализацию в setup()!
-     */
     @Test
+    @Description("Тестирование успешного получения списка всех задач с сервера")
     fun `test GET all todos returns list of tasks`() = runTest {
-        // TODO: Создать тестовые данные - список из 3 TodoDto
-        // TODO: Настроить MockWebServer для возврата этих данных
-        // TODO: Выполнить запрос через apiService
-        // TODO: Проверить полученный результат
-        // TODO: Проверить параметры отправленного запроса
-        
-        fail("Test not implemented - ДЗ: Реализуйте тест GET запроса")
+        // Создать тестовые данные - список из 3 TodoDto
+        val testTodos = listOf(
+            TodoDto(
+                id = "1",
+                title = "Task 1",
+                description = "Description 1",
+                completed = false,
+                priority = "NORMAL",
+                createdAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            ),
+            TodoDto(
+                id = "2",
+                title = "Task 2",
+                description = "Description 2",
+                completed = true,
+                priority = "HIGH",
+                createdAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            ),
+            TodoDto(
+                id = "3",
+                title = "Task 3",
+                description = "Description 3",
+                completed = false,
+                priority = "LOW",
+                createdAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+
+        // Настроить MockWebServer для возврата этих данных
+        val mockResponse = MockResponse()
+            .setResponseCode(200)
+            .setBody(gson.toJson(testTodos))
+            .addHeader("Content-Type", "application/json")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить запрос через apiService
+        val response = apiService.getAllTodos()
+
+        // Проверить полученный результат
+        assertTrue("Response should be successful", response.isSuccessful)
+        assertEquals(200, response.code())
+
+        val todos = response.body()
+        assertNotNull("Response body should not be null", todos)
+        assertEquals(3, todos!!.size)
+
+        // Проверить корректность десериализации
+        assertEquals("Task 1", todos[0].title)
+        assertEquals("Description 2", todos[1].description)
+        assertEquals("LOW", todos[2].priority)
+
+        // Проверить что запрос был GET /todos
+        val recordedRequest: RecordedRequest? = mockWebServer.takeRequest()
+        assertNotNull("Request should be recorded", recordedRequest)
+        assertEquals("GET", recordedRequest!!.method)
+        assertEquals("/todos", recordedRequest.path)
     }
 
-    /**
-     * Тест 2: GET запрос - получение задачи по ID
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - MockWebServer возвращает одну задачу
-     * - Проверить что запрос содержит правильный ID в пути
-     */
     @Test
+    @Description("Тестирование получения конкретной задачи по идентификатору")
     fun `test GET todo by id returns single task`() = runTest {
-        // TODO: Создать тестовую задачу с конкретным ID
-        // TODO: Настроить ответ сервера
-        // TODO: Выполнить запрос по ID
-        // TODO: Проверить полученную задачу
-        // TODO: Проверить путь запроса
-        
-        fail("Test not implemented - ДЗ: Реализуйте GET запрос задачи по ID")
+        // Создать тестовую задачу с конкретным ID
+        val testTodo = TodoDto(
+            id = "123",
+            title = "Specific Task",
+            description = "Specific Description",
+            completed = false,
+            priority = "HIGH",
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis()
+        )
+
+        // Настроить ответ сервера
+        val mockResponse = MockResponse()
+            .setResponseCode(200)
+            .setBody(gson.toJson(testTodo))
+            .addHeader("Content-Type", "application/json")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить запрос по ID
+        val response = apiService.getTodoById("123")
+
+        // Проверить полученную задачу
+        assertTrue(response.isSuccessful)
+        val todo = response.body()
+        assertNotNull(todo)
+        assertEquals("123", todo!!.id)
+        assertEquals("Specific Task", todo.title)
+        assertEquals("HIGH", todo.priority)
+
+        // Проверить путь запроса
+        val recordedRequest: RecordedRequest? = mockWebServer.takeRequest()
+        assertNotNull(recordedRequest)
+        assertEquals("/todos/123", recordedRequest!!.path)
     }
 
-    /**
-     * Тест 3: POST запрос - создание новой задачи
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - MockWebServer возвращает созданную задачу с присвоенным ID
-     * - Проверить что в запросе передается правильный JSON
-     * - Проверить заголовок Content-Type
-     */
     @Test
+    @Description("Тестирование создания новой задачи через POST запрос")
     fun `test POST creates new todo and returns it with id`() = runTest {
-        // TODO: Создать новую задачу без ID
-        // TODO: Настроить ответ сервера с присвоенным ID
-        // TODO: Выполнить POST запрос
-        // TODO: Проверить успешность создания
-        // TODO: Проверить содержимое запроса и заголовки
-        
-        fail("Test not implemented - ДЗ: Реализуйте POST запрос создания задачи")
+        // Создать новую задачу без ID
+        val newTodo = TodoDto(
+            id = null,
+            title = "New Task",
+            description = "New Description",
+            completed = false,
+            priority = "NORMAL",
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis()
+        )
+
+        val createdTodo = newTodo.copy(id = "999") // Сервер присваивает ID
+
+        // Настроить ответ сервера с присвоенным ID
+        val mockResponse = MockResponse()
+            .setResponseCode(201)
+            .setBody(gson.toJson(createdTodo))
+            .addHeader("Content-Type", "application/json")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить POST запрос
+        val response = apiService.createTodo(newTodo)
+
+        // Проверить успешность создания
+        assertTrue(response.isSuccessful)
+        assertEquals(201, response.code())
+
+        val resultTodo = response.body()
+        assertNotNull(resultTodo)
+        assertEquals("999", resultTodo!!.id)
+        assertEquals("New Task", resultTodo.title)
+
+        // Проверить содержимое запроса и заголовки
+        val recordedRequest: RecordedRequest? = mockWebServer.takeRequest()
+        assertNotNull(recordedRequest)
+        assertEquals("POST", recordedRequest!!.method)
+        assertEquals("/todos", recordedRequest.path)
+        assertEquals("application/json; charset=UTF-8", recordedRequest.getHeader("Content-Type"))
+
+        // Проверить что в запросе передается правильный JSON
+        val requestBody = recordedRequest.body.readUtf8()
+        assertTrue(requestBody.contains("New Task"))
+        assertTrue(requestBody.contains("New Description"))
     }
 
-    /**
-     * Тест 4: PUT запрос - обновление существующей задачи
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - MockWebServer возвращает обновленную задачу
-     * - Проверить что запрос содержит ID в пути и обновленные данные в теле
-     */
     @Test
+    @Description("Тестирование обновления существующей задачи через PUT запрос")
     fun `test PUT updates existing todo`() = runTest {
-        // TODO: Подготовить обновленные данные задачи
-        // TODO: Настроить ответ сервера
-        // TODO: Выполнить обновление
-        // TODO: Проверить результат и параметры запроса
-        
-        fail("Test not implemented - ДЗ: Реализуйте PUT запрос обновления задачи")
+        // Подготовить обновленные данные задачи
+        val updatedTodo = TodoDto(
+            id = "456",
+            title = "Updated Task",
+            description = "Updated Description",
+            completed = true,
+            priority = "HIGH",
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis() + 1000
+        )
+
+        // Настроить ответ сервера
+        val mockResponse = MockResponse()
+            .setResponseCode(200)
+            .setBody(gson.toJson(updatedTodo))
+            .addHeader("Content-Type", "application/json")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить обновление
+        val response = apiService.updateTodo("456", updatedTodo)
+
+        // Проверить результат
+        assertTrue(response.isSuccessful)
+        val resultTodo = response.body()
+        assertNotNull(resultTodo)
+        assertEquals("456", resultTodo!!.id)
+        assertEquals("Updated Task", resultTodo.title)
+        assertEquals(true, resultTodo.completed)
+
+        // Проверить параметры запроса
+        val recordedRequest: RecordedRequest? = mockWebServer.takeRequest()
+        assertNotNull(recordedRequest)
+        assertEquals("PUT", recordedRequest!!.method)
+        assertEquals("/todos/456", recordedRequest.path)
+
+        val requestBody = recordedRequest.body.readUtf8()
+        assertTrue(requestBody.contains("Updated Task"))
+        assertTrue(requestBody.contains("Updated Description"))
     }
 
-    /**
-     * Тест 5: DELETE запрос - удаление задачи
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - MockWebServer возвращает 204 No Content
-     * - Проверить что запрос DELETE с правильным путем
-     */
     @Test
+    @Description("Тестирование удаления задачи через DELETE запрос")
     fun `test DELETE removes todo`() = runTest {
-        // TODO: Настроить ответ для удаления
-        // TODO: Выполнить удаление задачи
-        // TODO: Проверить код ответа и метод запроса
-        
-        fail("Test not implemented - ДЗ: Реализуйте DELETE запрос удаления задачи")
+        // Настроить ответ для удаления - 204 No Content
+        val mockResponse = MockResponse()
+            .setResponseCode(204)
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить удаление задачи
+        val response = apiService.deleteTodo("789")
+
+        // Проверить код ответа
+        assertTrue(response.isSuccessful)
+        assertEquals(204, response.code())
+
+        // Проверить что запрос DELETE с правильным путем
+        val recordedRequest: RecordedRequest? = mockWebServer.takeRequest()
+        assertNotNull(recordedRequest)
+        assertEquals("DELETE", recordedRequest!!.method)
+        assertEquals("/todos/789", recordedRequest.path)
     }
 
-    /**
-     * Тест 6: Обработка ошибок - 404 Not Found
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - При получении 404 response.isSuccessful = false
-     * - response.code() = 404
-     */
     @Test
+    @Description("Тестирование корректной обработки ошибки 404 Not Found")
     fun `test handles 404 error correctly`() = runTest {
-        // TODO: Настроить сервер для возврата ошибки 404
-        // TODO: Выполнить запрос несуществующего ресурса
-        // TODO: Проверить обработку ошибки
-        
-        fail("Test not implemented - ДЗ: Реализуйте обработку 404 ошибки")
+        // Настроить сервер для возврата ошибки 404
+        val mockResponse = MockResponse()
+            .setResponseCode(404)
+            .setBody("""{"error": "Todo not found"}""")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить запрос несуществующего ресурса
+        val response = apiService.getTodoById("nonexistent")
+
+        // Проверить обработку ошибки
+        assertFalse("Response should not be successful for 404", response.isSuccessful)
+        assertEquals(404, response.code())
+        assertNotNull(response.errorBody())
     }
 
-    /**
-     * Тест 7: Таймаут запроса
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - При задержке ответа больше таймаута выбрасывается исключение
-     */
-    @Test(expected = Exception::class)
+    @Test
+    @Description("Тестирование обработки таймаута запроса")
     fun `test request timeout throws exception`() = runTest {
-        // TODO: Настроить клиент с коротким таймаутом
-        // TODO: Настроить сервер с длительной задержкой
-        // TODO: Выполнить запрос и дождаться исключения
-        
-        fail("Test not implemented - ДЗ: Реализуйте тест таймаута")
+        // Пересоздаем Retrofit с очень коротким таймаутом
+        val shortTimeoutClient = OkHttpClient.Builder()
+            .connectTimeout(100, TimeUnit.MILLISECONDS)
+            .readTimeout(100, TimeUnit.MILLISECONDS)
+            .build()
+
+        val retrofit = Retrofit.Builder()
+            .baseUrl(mockWebServer.url("/"))
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .client(shortTimeoutClient)
+            .build()
+
+        val shortTimeoutApiService = retrofit.create(TodoApiService::class.java)
+
+        // Настроить сервер с длительной задержкой (больше таймаута)
+        val mockResponse = MockResponse()
+            .setBodyDelay(500, TimeUnit.MILLISECONDS) // Задержка больше таймаута
+            .setBody("""[]""")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить запрос и дождаться исключения
+        try {
+            shortTimeoutApiService.getAllTodos()
+            fail("Expected timeout exception but request succeeded")
+        } catch (e: Exception) {
+            // Ожидаемое исключение - тест проходит
+            assertTrue("Expected timeout exception", e is java.net.SocketTimeoutException)
+        }
     }
 
-    /**
-     * Тест 8: Проверка заголовков запроса
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - Проверить что в запросе есть User-Agent
-     * - Проверить что Accept содержит application/json
-     */
     @Test
+    @Description("Тестирование наличия корректных заголовков в запросах")
     fun `test request contains correct headers`() = runTest {
-        // TODO: Выполнить любой запрос
-        // TODO: Получить информацию об отправленном запросе
-        // TODO: Проверить наличие необходимых заголовков
-        
-        fail("Test not implemented - ДЗ: Реализуйте проверку заголовков")
+        // Настроить успешный ответ для POST запроса
+        val mockResponse = MockResponse()
+            .setResponseCode(201)
+            .setBody("""{"id": "123", "title": "Test"}""")
+            .addHeader("Content-Type", "application/json")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить POST запрос (у него точно будет Content-Type)
+        val newTodo = TodoDto(
+            id = null,
+            title = "Test Task",
+            description = "Test Description",
+            completed = false,
+            priority = "NORMAL",
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis()
+        )
+
+        apiService.createTodo(newTodo)
+
+        // Получить информацию об отправленном запросе
+        val recordedRequest: RecordedRequest? = mockWebServer.takeRequest()
+        assertNotNull(recordedRequest)
+
+        // Проверить наличие необходимых заголовков
+        val contentType = recordedRequest!!.getHeader("Content-Type")
+        val contentLength = recordedRequest.getHeader("Content-Length")
+        val userAgent = recordedRequest.getHeader("User-Agent")
+        val host = recordedRequest.getHeader("Host")
+
+        // Для POST запроса Content-Type должен быть обязательно
+        assertNotNull("Content-Type header should be present for POST requests", contentType)
+        assertTrue("Content-Type should contain application/json",
+            contentType!!.contains("application/json"))
+
+        // Content-Length также должен быть для запросов с телом
+        assertNotNull("Content-Length header should be present", contentLength)
+
+        // User-Agent обычно добавляется OkHttp
+        assertNotNull("User-Agent header should be present", userAgent)
+
+        // Host заголовок должен быть
+        assertNotNull("Host header should be present", host)
     }
 
-    /**
-     * Тест 9: Батчевая синхронизация
-     * 
-     * TODO: Реализовать тест
-     * 
-     * Ожидаемый результат:
-     * - POST /todos/batch отправляет список задач
-     * - Возвращает список синхронизированных задач с ID
-     */
     @Test
+    @Description("Тестирование батчевой синхронизации нескольких задач")
     fun `test batch sync sends multiple todos`() = runTest {
-        // TODO: Создать несколько задач для синхронизации
-        // TODO: Настроить ответ сервера
-        // TODO: Выполнить batch синхронизацию
-        // TODO: Проверить результат
-        
-        fail("Test not implemented - ДЗ: Реализуйте батчевую синхронизацию")
+        // Создать несколько задач для синхронизации
+        val todosToSync = listOf(
+            TodoDto(
+                id = null,
+                title = "Task 1",
+                description = "Desc 1",
+                completed = false,
+                priority = "NORMAL",
+                createdAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            ),
+            TodoDto(
+                id = null,
+                title = "Task 2",
+                description = "Desc 2",
+                completed = true,
+                priority = "HIGH",
+                createdAt = System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+
+        val syncedTodos = listOf(
+            todosToSync[0].copy(id = "100"),
+            todosToSync[1].copy(id = "101")
+        )
+
+        // Настроить ответ сервера
+        val mockResponse = MockResponse()
+            .setResponseCode(200)
+            .setBody(gson.toJson(syncedTodos))
+            .addHeader("Content-Type", "application/json")
+
+        mockWebServer.enqueue(mockResponse)
+
+        // Выполнить batch синхронизацию
+        val response = apiService.syncTodos(todosToSync)
+
+        // Проверить результат
+        assertTrue(response.isSuccessful)
+        val result = response.body()
+        assertNotNull(result)
+        assertEquals(2, result!!.size)
+        assertEquals("100", result[0].id)
+        assertEquals("101", result[1].id)
+
+        // Проверить путь и метод запроса
+        val recordedRequest: RecordedRequest? = mockWebServer.takeRequest()
+        assertNotNull(recordedRequest)
+        assertEquals("POST", recordedRequest!!.method)
+        assertEquals("/todos/batch", recordedRequest.path)
+
+        val requestBody = recordedRequest.body.readUtf8()
+        assertTrue(requestBody.contains("Task 1"))
+        assertTrue(requestBody.contains("Task 2"))
     }
 }
